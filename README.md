@@ -2,7 +2,7 @@
 
 **Play the music already on your device, right in the browser.** Point Local Player at a folder on your laptop or phone and play any song in it. It has playlists, favorites, a play queue, audio visualizers and optional AI-made playlists. Nothing is uploaded.
 
-**[Open the player](https://player-3d550.web.app/player)** · **[Project page](https://petedykstra.github.io/local-player/)**
+**[Open the player](https://peterdykstra.com/player)** · **[Project page](https://petedykstra.github.io/local-player/)**
 
 ![Local Player library view](docs/img/library.jpg)
 
