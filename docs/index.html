@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Player — play the music already on your device</title>
+<meta name="description" content="A free, private web music player for the songs in your own folders. Playlists, favorites, a play queue, audio visualizers and optional AI-made playlists. Nothing is uploaded.">
+<meta property="og:title" content="Local Player">
+<meta property="og:description" content="Play the music already on your laptop or phone, right in the browser. Nothing is uploaded.">
+<meta property="og:image" content="img/library.jpg">
+<meta name="theme-color" content="#0e1014">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0e1014;--panel:#161a21;--line:#262c36;--text:#eef1f6;--mute:#9aa3b2;--a1:#ff7a59;--a2:#c04bff;--r:16px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{position:sticky;top:0;z-index:5;background:rgba(14,16,20,.82);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
+.brand img{width:28px;height:28px;border-radius:8px}
+nav .links{margin-left:auto;display:flex;gap:22px;font-size:14px}
+nav .links a{color:var(--mute);text-decoration:none}
+nav .links a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 22px;border-radius:999px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--panel);transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px);border-color:#3a4250}
+.btn.primary{background:linear-gradient(135deg,var(--a1),var(--a2));border:0;color:#fff;box-shadow:0 10px 30px -10px rgba(192,75,255,.6)}
+.btn svg{width:18px;height:18px;fill:currentColor}
+header.hero{padding:88px 0 40px;text-align:center;position:relative;overflow:hidden}
+header.hero:before{content:"";position:absolute;inset:-40% -10% auto;height:560px;background:radial-gradient(closest-side,rgba(192,75,255,.22),transparent),radial-gradient(closest-side at 30% 60%,rgba(255,122,89,.18),transparent);pointer-events:none}
+.eyebrow{display:inline-block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 14px;margin-bottom:22px}
+h1{font-size:clamp(38px,6vw,64px);line-height:1.05;letter-spacing:-.02em;margin:0 auto 20px;max-width:820px}
+h1 .g{background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{font-size:19px;color:var(--mute);max-width:640px;margin:0 auto 32px}
+.ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.small{font-size:13px;color:var(--mute);margin-top:16px}
+.shot{margin:56px auto 0;max-width:1000px;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 40px 100px -30px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.02)}
+.shot img{display:block;width:100%;height:auto}
+section{padding:84px 0;border-top:1px solid var(--line)}
+h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.015em;margin:0 0 12px;line-height:1.15}
+.sub{color:var(--mute);font-size:18px;max-width:640px;margin:0 0 40px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.card .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(255,122,89,.18),rgba(192,75,255,.18));margin-bottom:14px;font-size:20px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--mute);font-size:15px}
+.split{display:grid;grid-template-columns:1fr 1.25fr;gap:48px;align-items:center}
+.split.rev{grid-template-columns:1.25fr 1fr}
+.split.rev .txt{order:2}
+.frame{border-radius:12px;overflow:hidden;border:1px solid var(--line);box-shadow:0 30px 70px -30px rgba(0,0,0,.9)}
+.frame img{display:block;width:100%}
+ul.ticks{list-style:none;padding:0;margin:0}
+ul.ticks li{position:relative;padding-left:28px;margin:10px 0;color:#d4d9e2}
+ul.ticks li:before{content:"";position:absolute;left:0;top:8px;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 8a8 8 0 1 0 16 0A8 8 0 0 0 0 8zm6.5 3.6L3.4 8.5l1.1-1.1 2 2 5-5 1.1 1.1-6.1 6.1z"/></svg>') center/contain no-repeat;mask:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M0 8a8 8 0 1 0 16 0A8 8 0 0 0 0 8zm6.5 3.6L3.4 8.5l1.1-1.1 2 2 5-5 1.1 1.1-6.1 6.1z"/></svg>') center/contain no-repeat}
+.viz{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
+.viz figure{margin:0}
+.viz img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block}
+.viz figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.viz figcaption b{color:var(--text);font-weight:600}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);margin:0 6px 6px 0}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--a1);border-radius:10px;padding:14px 18px;color:#cfd5df;font-size:15px;margin-top:22px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+td:first-child{font-weight:600;white-space:nowrap}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:#1d222b;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+pre{background:#11151b;border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#d7dce5}
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.steps .card{counter-increment:s;position:relative;padding-top:52px}
+.steps .card:before{content:counter(s);position:absolute;top:18px;left:22px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:linear-gradient(135deg,var(--a1),var(--a2))}
+.cta{text-align:center}
+footer{border-top:1px solid var(--line);padding:32px 0;color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+@media (max-width:860px){
+  .grid,.steps,.viz{grid-template-columns:1fr}
+  .split,.split.rev{grid-template-columns:1fr;gap:28px}
+  .split.rev .txt{order:0}
+  nav .links a:not(.gh){display:none}
+  header.hero{padding-top:56px}
+  section{padding:60px 0}
+}
+@media (min-width:861px) and (max-width:1020px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="brand" href="#"><img src="img/icon.svg" alt="">Local Player</a>
+  <div class="links">
+    <a href="#features">Features</a>
+    <a href="#visualizer">Visualizer</a>
+    <a href="#ai">AI playlists</a>
+    <a href="#privacy">Privacy</a>
+    <a class="gh" href="https://github.com/petedykstra/local-player">GitHub</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="eyebrow">Free · open source · nothing uploaded</span>
+  <h1>Play the music <span class="g">already on your device</span></h1>
+  <p class="lede">Local Player is a music player that runs in your browser. Point it at a folder on your laptop or phone and play any song in it, with playlists, favorites, a play queue, audio visualizers and optional AI-made playlists.</p>
+  <div class="ctas">
+    <a class="btn primary" href="https://player-3d550.web.app/player"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Open the player</a>
+    <a class="btn" href="https://github.com/petedykstra/local-player"><svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>View the code</a>
+  </div>
+  <p class="small">No account, no sign-up, no server holding your music. Install it as an app from the browser if you like.</p>
+  <div class="shot"><img src="img/library.jpg" alt="Local Player showing a library of songs with title, artist and album columns, a sidebar of playlists and a player bar"></div>
+</div></header>
+
+<section id="features"><div class="wrap">
+  <h2>Everything you expect from a music player</h2>
+  <p class="sub">Your songs stay where they are. Local Player reads them straight from your folders and remembers your library, favorites and playlists in the browser.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">📁</div><h3>Connect folders or files</h3><p>Pick a whole folder, subfolders included, or just a few songs. In Chrome and Edge, connected folders are remembered for next time.</p></div>
+    <div class="card"><div class="ic">🔎</div><h3>Scan your device</h3><p>Point it at Music, Downloads, Desktop or any folder and it finds every song inside, skipping system folders and tiny sound clips.</p></div>
+    <div class="card"><div class="ic">🎵</div><h3>Plays almost anything</h3><p>MP3, M4A/AAC, FLAC, WAV, OGG, Opus, WebM and more: anything your browser can decode. Titles, artists, albums and cover art come from the file tags.</p></div>
+    <div class="card"><div class="ic">❤️</div><h3>Favorites and playlists</h3><p>Heart songs, build playlists, reorder them and browse them all as a grid of cover-art cards.</p></div>
+    <div class="card"><div class="ic">📜</div><h3>A real play queue</h3><p>See what's up next, jump ahead, remove songs, use “Play next” or “Add to queue”, or save the whole queue as a playlist.</p></div>
+    <div class="card"><div class="ic">↕️</div><h3>Sort and search</h3><p>Click Title, Artist or Album to sort either way. Search across your whole library as you type.</p></div>
+    <div class="card"><div class="ic">📱</div><h3>Install it like an app</h3><p>Add it to your home screen or dock. It opens in its own window with media keys and lock-screen controls.</p></div>
+    <div class="card"><div class="ic">💾</div><h3>Backup and restore</h3><p>Download one file with your folders, song details, scan results, favorites and playlists, then restore it on another device.</p></div>
+    <div class="card"><div class="ic">⌨️</div><h3>Keyboard friendly</h3><p>Space to play or pause, arrow keys to seek, Shift + arrows to skip, Q for the queue, V for the visualizer.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap split">
+  <div class="txt">
+    <h2>Playlists you'll actually open</h2>
+    <p class="sub" style="margin-bottom:20px">Every playlist gets a card built from the album art inside it: one cover, or a 2×2 mosaic when it spans several albums.</p>
+    <ul class="ticks">
+      <li>Play any playlist straight from its card</li>
+      <li>AI-made playlists carry a ✨ badge and a one-line description</li>
+      <li>Sort inside a playlist, then click again to get your own order back</li>
+      <li>Add the song that's playing to a playlist from the player bar</li>
+    </ul>
+  </div>
+  <div class="frame"><img src="img/playlists.jpg" alt="Playlists page with cover-art cards and Generate playlists and New playlist buttons" loading="lazy"></div>
+</div></section>
+
+<section><div class="wrap split rev">
+  <div class="txt">
+    <h2>Always know what's next</h2>
+    <p class="sub" style="margin-bottom:20px">Open the queue from the player bar to see the song that's playing and everything lined up after it.</p>
+    <ul class="ticks">
+      <li>Tap any upcoming song to jump to it</li>
+      <li>Move a song to play next, or remove it</li>
+      <li>Clear what's upcoming in one click</li>
+      <li>Shuffle and repeat-all or repeat-one</li>
+    </ul>
+  </div>
+  <div class="frame"><img src="img/queue.jpg" alt="Queue panel listing the song now playing and the songs coming up next" loading="lazy"></div>
+</div></section>
+
+<section id="visualizer"><div class="wrap">
+  <h2>Visualizers that move with the music</h2>
+  <p class="sub">Go full screen with four animated views that react to every beat. They can follow the player, your microphone, or audio from another browser tab or your whole computer.</p>
+  <div class="viz">
+    <figure><img src="img/viz-bars.jpg" alt="Equalizer visualizer with colored frequency bars" loading="lazy"><figcaption><b>Equalizer</b>: classic frequency bars with falling peaks</figcaption></figure>
+    <figure><img src="img/viz-sphere.jpg" alt="3D particle sphere visualizer" loading="lazy"><figcaption><b>Particle sphere</b>: thousands of points that pulse and spin in 3D</figcaption></figure>
+    <figure><img src="img/viz-mosaic.jpg" alt="Pixel mosaic visualizer with shifting colored squares" loading="lazy"><figcaption><b>Pixel mosaic</b>: a grid of colors that shifts with the sound</figcaption></figure>
+  </div>
+  <div style="margin-top:18px">
+    <span class="pill">+ Wave ring</span><span class="pill">Microphone input</span><span class="pill">Tab or system audio</span><span class="pill">Sensitivity control</span><span class="pill">Auto-cycle</span><span class="pill">Keeps the screen awake</span>
+  </div>
+</div></section>
+
+<section id="ai"><div class="wrap split">
+  <div class="txt">
+    <h2>✨ AI playlists and song radio</h2>
+    <p class="sub" style="margin-bottom:20px">Bring your own Google Gemini, Anthropic Claude or OpenAI key and let AI sort your library into themed playlists. This part is optional, and you start every run yourself.</p>
+    <ul class="ticks">
+      <li><b>Listens first.</b> The player measures each song's tempo, energy, brightness, bass and beat right in your browser, so the themes fit how the music actually sounds.</li>
+      <li><b>Pick a theme or describe one.</b> Choose chips like Late night, Road trip or Workout, or type “songs for cooking on a Sunday”.</li>
+      <li><b>Song radio.</b> Start a radio from any song and get about 25 similar songs and artists, queued in an order that flows.</li>
+      <li><b>Scan once, reuse forever.</b> Scan results go into your backup, so a new device doesn't have to scan again. Newly added songs are offered for scanning the next time you generate.</li>
+    </ul>
+  </div>
+  <div class="frame"><img src="img/generate.jpg" alt="Generate playlists sheet with theme chips, a free-text box and options" loading="lazy"></div>
+</div></section>
+
+<section id="privacy"><div class="wrap">
+  <h2>Private by design</h2>
+  <p class="sub">There's no backend. Local Player is a single web page that runs entirely on your device.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">🔒</div><h3>Your music never leaves</h3><p>Songs are read from your disk by the browser. They aren't uploaded anywhere, including for AI features.</p></div>
+    <div class="card"><div class="ic">🗝️</div><h3>Your key stays local</h3><p>An AI key is stored only in this browser on this device and is sent only to the service it belongs to. It is never put in backups.</p></div>
+    <div class="card"><div class="ic">🧾</div><h3>You see what's shared</h3><p>When you generate playlists, only song titles, artists, albums, genres, years, folder names and the measured sound numbers go to the AI service you chose.</p></div>
+  </div>
+</div></section>
+
+<section id="start"><div class="wrap">
+  <h2>Get started in a minute</h2>
+  <p class="sub">Works best in Chrome or Edge on a computer. Safari, Firefox and phones work too; there you pick your folder or files again on each visit.</p>
+  <div class="steps">
+    <div class="card"><h3>Open the player</h3><p>Go to <a href="https://player-3d550.web.app/player">player-3d550.web.app</a>, or host your own copy (below).</p></div>
+    <div class="card"><h3>Connect your music</h3><p>Click <b>Connect music</b> and choose a folder or files, or use <b>Scan device</b> to search a whole drive.</p></div>
+    <div class="card"><h3>Press play</h3><p>Build playlists, open the visualizer, and install it from the browser's menu to use it like an app.</p></div>
+  </div>
+
+  <h3 style="margin:48px 0 12px">Browser support</h3>
+  <table>
+    <tr><th>Feature</th><th>Chrome / Edge (desktop)</th><th>Safari, Firefox, mobile</th></tr>
+    <tr><td>Play local songs</td><td>Yes</td><td>Yes</td></tr>
+    <tr><td>Remember folders</td><td>Yes, asks once per visit to reconnect</td><td>Pick the folder or files again each visit</td></tr>
+    <tr><td>Scan device</td><td>Yes</td><td>Pick a folder to scan</td></tr>
+    <tr><td>Tab / system audio in visualizer</td><td>Yes</td><td>Microphone only</td></tr>
+    <tr><td>Install as an app</td><td>Yes</td><td>Safari: Share → Add to Home Screen / Dock</td></tr>
+  </table>
+
+  <h3 style="margin:48px 0 12px">Host your own copy</h3>
+  <p style="color:var(--mute);margin:0 0 12px">It's plain HTML, CSS and JavaScript with no build step and no dependencies. Serve the <code>public/</code> folder from any static host over HTTPS.</p>
+<pre>git clone https://github.com/petedykstra/local-player.git
+cd local-player/public
+python3 -m http.server 8080
+# then open http://localhost:8080/player.html</pre>
+  <p style="color:var(--mute);font-size:15px">The app expects to live at <code>/player</code> on its host (that's the install scope). See the README for Firebase Hosting and Apache setups.</p>
+</div></section>
+
+<section class="cta"><div class="wrap">
+  <h2>Your library, in your browser</h2>
+  <p class="sub" style="margin:0 auto 28px">Free and open source under the MIT license.</p>
+  <div class="ctas">
+    <a class="btn primary" href="https://player-3d550.web.app/player"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Open the player</a>
+    <a class="btn" href="https://github.com/petedykstra/local-player">Star it on GitHub</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span>Local Player · MIT License</span>
+  <span><a href="https://github.com/petedykstra/local-player">Source</a> · <a href="https://github.com/petedykstra/local-player/issues">Report an issue</a></span>
+</div></footer>
+
+</body>
+</html>
