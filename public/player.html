@@ -21,6 +21,11 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.castbtn[hidden]{display:none!important}
+.castbtn.live{color:var(--accent)}
+#castPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bar-h) + 12px);z-index:60;display:flex;align-items:center;gap:8px;max-width:92vw;padding:7px 14px 7px 10px;border-radius:999px;border:1px solid var(--line);background:#1b2029;color:var(--text);font:inherit;font-size:13px;font-weight:550;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#castPill svg{width:16px;height:16px;fill:var(--accent);flex:none}
+#castPill .pct{color:var(--mute);font-weight:500}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:disabled{opacity:.4;cursor:default}
@@ -372,6 +377,7 @@ input[type=range]:hover{background:linear-gradient(to right,var(--accent) var(--
       <div class="meta"><div class="t" id="nowT">Nothing playing</div><div class="a" id="nowA">Pick a song to start</div></div>
       <button class="fav" id="nowFav" hidden aria-label="Favorite"></button>
       <button class="fav" id="nowAdd" hidden aria-label="Add to playlist" title="Add to playlist"><svg viewBox="0 0 24 24"><path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/></svg></button>
+      <button class="fav mob-only castbtn" id="castMob" hidden aria-label="Cast to a speaker"><svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg></button>
       <button class="fav mob-only" id="queueMob" aria-label="Queue"><svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 1 0 19 17V8h3V6h-5z"/></svg></button>
       <button class="fav mob-only" id="vizMob" aria-label="Visualizer"><svg viewBox="0 0 24 24"><path d="M3 13h2v8H3zm4-5h2v13H7zm4-5h2v18h-2zm4 8h2v10h-2zm4-3h2v13h-2z"/></svg></button>
     </div>
@@ -386,6 +392,7 @@ input[type=range]:hover{background:linear-gradient(to right,var(--accent) var(--
       <div class="seek"><span id="cur">0:00</span><input type="range" id="pos" min="0" max="1000" value="0" aria-label="Seek"><span id="dur">0:00</span></div>
     </div>
     <div class="right">
+      <button class="cb castbtn" id="castDesk" hidden title="Cast to a speaker" aria-label="Cast to a speaker"><svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11z"/></svg></button>
       <button class="cb" id="queueDesk" title="Queue (Q)"><svg viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18A3 3 0 1 0 19 17V8h3V6h-5z"/></svg></button>
       <button class="cb" id="vizDesk" title="Visualizer (V)"><svg viewBox="0 0 24 24"><path d="M3 13h2v8H3zm4-5h2v13H7zm4-5h2v18h-2zm4 8h2v10h-2zm4-3h2v13h-2z"/></svg></button>
       <div class="vol"><button class="cb" id="mute" title="Mute"><svg viewBox="0 0 24 24" id="volIco"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05A4.5 4.5 0 0 0 16.5 12zM14 3.23v2.06a7 7 0 0 1 0 13.42v2.06A9 9 0 0 0 14 3.23z"/></svg></button><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume"></div>
@@ -425,6 +432,7 @@ input[type=range]:hover{background:linear-gradient(to right,var(--accent) var(--
   </div>
 </div>
 <audio id="audio" preload="auto"></audio>
+<button id="castPill" hidden></button>
 
 <script>
 'use strict';
@@ -943,9 +951,20 @@ function download(name, text, type = 'application/json') {
 }
 
 /* ---------- playback ---------- */
-const audio = $('#audio');
+const audioEl = $('#audio');
+// Everything talks to `audio`, which forwards to the local <audio> element or, while casting, to the speaker.
+const audio = (() => {
+  const f = new EventTarget(); let be = audioEl;
+  ['play', 'playing', 'pause', 'ended', 'error', 'loadedmetadata', 'timeupdate'].forEach(ev => audioEl.addEventListener(ev, () => { if (be === audioEl) f.dispatchEvent(new Event(ev)); }));
+  ['src', 'paused', 'currentTime', 'duration', 'volume', 'muted', 'playbackRate'].forEach(p => Object.defineProperty(f, p, { get: () => be[p], set: v => { be[p] = v; } }));
+  f.play = () => be.play(); f.pause = () => be.pause();
+  f.emit = ev => f.dispatchEvent(new Event(ev));
+  f.use = b => { be = b || audioEl; };
+  f.remote = () => be !== audioEl;
+  return f;
+})();
 let srcUrl = null, artUrl = null, errStreak = 0, loadSeq = 0;
-audio.volume = LS.get('vol', 0.8);
+audioEl.volume = LS.get('vol', 0.8);
 
 function shuffled(ids, first) {
   const a = ids.filter(x => x !== first);
@@ -1062,9 +1081,10 @@ function updateNow() {
   fav.className = 'fav' + (on ? ' on' : ''); fav.innerHTML = on ? ICON.heart : ICON.heartO;
 }
 function setMediaSession(t) {
-  if (!('mediaSession' in navigator)) return;
+  if (!('mediaSession' in navigator)) return window.Cast?.meta(t);
   const i = info(t);
   navigator.mediaSession.metadata = new MediaMetadata({ title: i.title, artist: i.artist, album: i.album, artwork: artUrl ? [{ src: artUrl, sizes: '512x512' }] : [] });
+  window.Cast?.meta(t);
 }
 if ('mediaSession' in navigator) {
   const ms = navigator.mediaSession, set = (a, f) => { try { ms.setActionHandler(a, f); } catch {} };
@@ -1096,7 +1116,7 @@ pos.addEventListener('input', () => { seeking = true; paint(pos); $('#cur').text
 pos.addEventListener('change', () => { if (audio.duration) audio.currentTime = pos.value / 1000 * audio.duration; seeking = false; });
 vol.value = audio.volume * 100; paint(vol);
 const volIcon = () => { $('#volIco').innerHTML = audio.muted || audio.volume === 0 ? ICON.volOff : ICON.volOn; };
-vol.addEventListener('input', () => { audio.volume = vol.value / 100; audio.muted = false; paint(vol); LS.set('vol', audio.volume); volIcon(); });
+vol.addEventListener('input', () => { audio.volume = vol.value / 100; audio.muted = false; paint(vol); if (!audio.remote()) LS.set('vol', audio.volume); volIcon(); });
 $('#mute').onclick = () => { audio.muted = !audio.muted; volIcon(); };
 
 /* ---------- wiring ---------- */
@@ -1323,7 +1343,7 @@ function stopExt() {
 function usePlayer() {
   audioCtx(); stopExt();
   // routing the <audio> element through Web Audio is permanent, so it only happens once the visualizer is used
-  if (!V.media) { V.media = V.ctx.createMediaElementSource(audio); V.media.connect(V.ctx.destination); }
+  if (!V.media) { V.media = V.ctx.createMediaElementSource(audioEl); V.media.connect(V.ctx.destination); }
   try { V.media.connect(V.an); } catch {}
   V.src = 'player';
 }
@@ -1791,6 +1811,12 @@ function openSettings() {
       <p class="note">Download a file with your folder locations, song details, audio scan results, favorites and playlists. Restore it later or on another device so scanned songs don’t need scanning again. API keys are never included.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-bk>Download backup</button><button class="btn" data-rs>Restore from file</button></div>
     </div>
+    <div class="setsec" id="castSet"><h4>Cast to speakers</h4>
+      <p class="note" id="castNote"></p>
+      <details style="margin-top:6px"><summary class="note" style="cursor:pointer">Advanced: Cast receiver app ID</summary>
+        <div class="field" style="margin-top:8px"><input class="inp" id="castId" spellcheck="false" autocomplete="off" placeholder="e.g. 1A2B3C4D"><div class="note">Only needed if you host your own copy and registered your own receiver. Reload the page after changing it.</div></div>
+      </details>
+    </div>
     <div class="setsec"><h4>About</h4>
       <p class="note">Local Player is free and open source. See the code, report a bug or suggest a feature on GitHub.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="https://github.com/petedykstra/local-player" target="_blank" rel="noopener" style="text-decoration:none;color:inherit"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>View on GitHub</a><a class="btn" href="https://petedykstra.github.io/local-player/" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">Project page</a></div>
@@ -1816,6 +1842,9 @@ function openSettings() {
     $s('#sScan').disabled = all.length === done;
   };
   sync(); scanNote();
+  $s('#castNote').innerHTML = window.Cast?.describe() || '';
+  $s('#castId').value = LS.get('castAppId', '');
+  $s('#castId').onchange = () => { LS.set('castAppId', $s('#castId').value.trim()); toast('Saved. Reload the page to use it.'); };
   $s('#sProv').onchange = () => { LS.set('aiprov', $s('#sProv').value); sync(); };
   $s('#sKey').oninput = save; $s('#sModel').onchange = save;
   $s('#sShow').onclick = () => { const k = $s('#sKey'); k.type = k.type === 'password' ? 'text' : 'password'; $s('#sShow').textContent = k.type === 'password' ? 'Show' : 'Hide'; };
@@ -2172,6 +2201,241 @@ $('#inRestore').onchange = async e => {
   renderNav(); renderList(); renderBanner();
   toast(`Restored ${added} playlist${added === 1 ? '' : 's'}, scan data for ${scans} song${scans === 1 ? '' : 's'}${folders ? ` and ${folders} folder location${folders === 1 ? '' : 's'}` : ''}`);
 };
+</script>
+<script>
+/* ===================== Chromecast / Google Cast =====================
+   Speakers can't reach files on this device, so each song's bytes are streamed to our own
+   receiver page (cast-receiver.html) over the Cast connection, a few dozen KB per message.
+   The receiver keeps the current and next song, so it can move on by itself when a song ends. */
+window.Cast = (() => {
+  const NS = 'urn:x-cast:com.localplayer.v1';
+  const DEFAULT_APP_ID = ''; // set this after registering cast-receiver in the Google Cast SDK Developer Console
+  const APP_ID = LS.get('castAppId', '') || DEFAULT_APP_ID;
+  const TEST = /[?&]casttest\b/.test(location.search);
+  const CHUNK = 40 * 1024, WINDOW = 4, MAX_SIZE = 120e6;
+  const MIME = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', mp4: 'audio/mp4' };
+  const btns = [$('#castDesk'), $('#castMob')], pill = $('#castPill');
+  const ICO = '<svg viewBox="0 0 24 24"><path d="M1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm18-7H5v1.63c3.96 1.28 7.09 4.41 8.37 8.37H19V7zM1 10v2c4.97 0 9 4.03 9 9h2c0-6.08-4.93-11-11-11zm20-7H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>';
+  let api = null, ctx = null, session = null, state = 'off'; // off | unavailable | none | ready | connecting | connected
+  let device = '', rcache = new Set(), sentNext, xfer = null, xferSeq = 0, tick = null, userStop = false, skipStartFor = null;
+
+  /* ---- the remote "audio element" ---- */
+  const R = {
+    url: '', id: null, want: false, rpaused: true, time: 0, at: 0, dur: NaN, playbackRate: 1,
+    get src() { return this.url; },
+    set src(u) {
+      this.url = u; const id = S.current;
+      if (skipStartFor === id && this.id === id) { skipStartFor = null; return; } // the speaker already moved on to it
+      skipStartFor = null;
+      this.id = id; this.want = false; this.rpaused = true; this.time = 0; this.at = performance.now(); this.dur = NaN;
+      queueMicrotask(() => { if (this.id === id) startTrack(id, this.want, this.startAt || 0); this.startAt = 0; });
+    },
+    get paused() { return !this.want; },
+    get currentTime() { const t = this.want && !this.rpaused ? this.time + (performance.now() - this.at) / 1000 : this.time; return isFinite(this.dur) ? Math.min(t, this.dur) : t; },
+    set currentTime(v) { this.time = v; this.at = performance.now(); send({ t: 'seek', at: v }); },
+    get duration() { return this.dur; },
+    get volume() { return session?.getVolume?.() ?? 1; },
+    set volume(v) { session?.setVolume?.(v); },
+    get muted() { return !!session?.isMute?.(); },
+    set muted(m) { session?.setMute?.(m); },
+    play() { this.want = true; send({ t: 'play' }); audio.emit('play'); return Promise.resolve(); },
+    pause() { this.want = false; send({ t: 'pause' }); audio.emit('pause'); },
+  };
+
+  const send = m => { if (!session) return Promise.resolve(); try { return Promise.resolve(session.sendMessage(NS, m)).catch(e => console.warn('cast send', e)); } catch (e) { console.warn(e); return Promise.resolve(); } };
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const mimeOf = (f, t) => f.type || MIME[(t.name || '').split('.').pop().toLowerCase()] || 'audio/mpeg';
+
+  function startTrack(id, play, at) {
+    send({ t: 'start', id, play, at });
+    if (!rcache.has(id) && xfer?.id !== id) transfer(id, true);
+    sendMeta(id);
+  }
+  async function transfer(id, urgent) {
+    const t = S.tracks.get(id); if (!t || !session) return;
+    if (xfer && xfer.id !== id) { if (!urgent) return; xfer.abort = true; send({ t: 'abort', id: xfer.id }); }
+    const me = xfer = { id, abort: false, urgent, pct: 0 };
+    try {
+      const file = await getFile(t);
+      if (file.size > MAX_SIZE) throw new Error('too big');
+      await send({ t: 'file', id, size: file.size, mime: mimeOf(file, t) });
+      const inflight = new Set();
+      for (let off = 0; off < file.size; off += CHUNK) {
+        if (me.abort || !session) return;
+        const d = b64(new Uint8Array(await file.slice(off, off + CHUNK).arrayBuffer()));
+        const p = send({ t: 'chunk', id, d }).finally(() => inflight.delete(p)); inflight.add(p);
+        if (inflight.size >= WINDOW) await Promise.race(inflight);
+        me.pct = Math.min(99, Math.round((off + CHUNK) / file.size * 100));
+        if (urgent) paintPill();
+      }
+      await Promise.all(inflight);
+      if (me.abort) return;
+      await send({ t: 'eof', id });
+      rcache.add(id);
+    } catch (e) {
+      console.warn('cast transfer', e);
+      if (urgent && id === R.id && !me.abort) skipBroken(e.message === 'too big' ? `“${info(t).title}” is too large to cast` : `Couldn’t send “${info(t).title}” to the speaker`);
+    } finally { if (xfer === me) xfer = null; paintPill(); }
+  }
+  function upcoming() {
+    if (!S.queue.length || !S.current) return null;
+    if (S.repeat === 'one') return S.current;
+    if (S.qi < S.queue.length - 1) return S.queue[S.qi + 1];
+    return S.repeat === 'all' && !S.shuffle ? S.queue[0] : null;
+  }
+  function pump() { // keep the speaker's "next song" lined up and transferred
+    if (!session || !R.id) return;
+    const n = upcoming();
+    if (n !== sentNext) { sentNext = n; send({ t: 'next', id: n }); }
+    if (n && !rcache.has(n) && !xfer && rcache.has(R.id)) transfer(n, false);
+  }
+  async function sendMeta(id) {
+    const t = S.tracks.get(id); if (!t || !session) return;
+    const i = info(t); let art = '';
+    if (id === S.current && artUrl) try {
+      const img = new Image(); img.src = artUrl; await img.decode();
+      const c = document.createElement('canvas'), k = Math.min(1, 320 / Math.max(img.width, img.height));
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); art = c.toDataURL('image/jpeg', 0.8);
+    } catch {}
+    send({ t: 'meta', id, title: i.title, artist: i.artist, album: i.album || '', art });
+  }
+  function onMessage(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'cache') { rcache = new Set(m.ids || []); return pump(); }
+    if (m.t === 'advanced') return onAdvanced(m.id);
+    if (m.id !== R.id) return;
+    if (m.t === 'status') { R.time = m.time || 0; R.at = performance.now(); if (isFinite(m.dur)) R.dur = m.dur; R.rpaused = !!m.paused; }
+    else if (m.t === 'playing') { R.rpaused = false; R.time = m.time || R.time; R.at = performance.now(); if (!R.want) { R.want = true; audio.emit('play'); } audio.emit('playing'); paintPill(); }
+    else if (m.t === 'paused') { R.rpaused = true; R.time = m.time ?? R.time; }
+    else if (m.t === 'dur') { R.dur = m.dur; audio.emit('loadedmetadata'); }
+    else if (m.t === 'ended') { R.want = false; R.rpaused = true; audio.emit('ended'); }
+    else if (m.t === 'error') { const t = S.tracks.get(m.id); skipBroken(`The speaker can’t play “${t ? info(t).title : 'this song'}”`); }
+  }
+  function onAdvanced(id) { // the speaker finished a song and started the next one by itself
+    R.id = id; R.want = true; R.rpaused = false; R.time = 0; R.at = performance.now(); R.dur = NaN;
+    if (id === S.current) return audio.emit('play'); // repeat one
+    let i = S.queue[S.qi + 1] === id ? S.qi + 1 : S.queue.indexOf(id);
+    if (i < 0) return;
+    S.qi = i; skipStartFor = id; sentNext = undefined; load(true);
+  }
+
+  /* ---- connect / disconnect ---- */
+  function attach(sess) {
+    if (session === sess) return;
+    session = sess; device = sess.getCastDevice?.()?.friendlyName || 'speaker';
+    session.addMessageListener(NS, (ns, raw) => { try { onMessage(typeof raw === 'string' ? JSON.parse(raw) : raw); } catch (e) { console.warn(e); } });
+    try { session.addEventListener(api.SessionEventType.VOLUME_CHANGED, syncVol); } catch {}
+    const wasPlaying = !audioEl.paused, at = audioEl.currentTime || 0;
+    audioEl.pause();
+    rcache = new Set(); sentNext = undefined; xfer = null; userStop = false;
+    Object.assign(R, { url: '', id: null, want: false, rpaused: true, time: 0, dur: NaN });
+    audio.use(R);
+    if (S.current && srcUrl) { R.startAt = at; audio.src = srcUrl; if (wasPlaying) audio.play(); else { R.time = at; audio.emit('pause'); } }
+    tick = setInterval(() => { audio.emit('timeupdate'); pump(); }, 500);
+    syncVol(); paintButtons(); paintPill();
+    toast(`Casting to ${device}`);
+  }
+  function detach() {
+    if (!session) return;
+    const at = R.currentTime, playing = R.want;
+    clearInterval(tick); session = null; xfer && (xfer.abort = true); xfer = null;
+    audio.use(null);
+    if (S.current && srcUrl) {
+      if (audioEl.src !== srcUrl) audioEl.src = srcUrl;
+      try { audioEl.currentTime = at; } catch {}
+      if (playing && userStop) audioEl.play().catch(() => setPlayingUI(false)); else { audioEl.pause(); setPlayingUI(false); }
+    }
+    vol.value = audioEl.volume * 100; paint(vol); volIcon();
+    paintButtons(); paintPill();
+    toast(userStop && playing ? 'Playing on this device' : `Stopped casting to ${device}`);
+  }
+  function syncVol() { if (!session) return; vol.value = (session.getVolume?.() ?? 1) * 100; paint(vol); volIcon(); }
+
+  /* ---- UI ---- */
+  function paintButtons() {
+    const show = state !== 'off' && state !== 'unavailable' && state !== 'none';
+    btns.forEach(b => { b.hidden = !show; b.classList.toggle('live', !!session); b.title = session ? `Casting to ${device}` : 'Cast to a speaker'; });
+  }
+  function paintPill() {
+    if (!session) { pill.hidden = true; return; }
+    const sending = xfer && xfer.urgent && xfer.id === R.id;
+    pill.innerHTML = `${ICO}<span>${sending ? `Sending to ${esc(device)}… <span class="pct">${xfer.pct}%</span>` : `Casting to ${esc(device)}`}</span>`;
+    pill.hidden = false;
+  }
+  function onButton(e) {
+    if (session) return openMenu(e.currentTarget, [
+      { head: `Casting to ${device}` },
+      { label: 'Play on this device instead', run: () => { userStop = true; stop(); } },
+      { label: 'Stop casting', danger: true, run: () => { userStop = false; stop(); } },
+    ]);
+    if (state === 'connecting') return;
+    ctx.requestSession().catch(err => { if (err && err !== 'cancel' && err.code !== 'cancel') toast('Couldn’t connect to that speaker'); });
+  }
+  function stop() { const s = session; if (!s) return; if (TEST) { s.end(); detach(); } else { s.endSession ? s.endSession(true) : ctx.endCurrentSession(true); } }
+  btns.forEach(b => b.onclick = onButton);
+  pill.onclick = e => onButton({ currentTarget: pill });
+
+  /* ---- Cast framework setup ---- */
+  function boot(framework) {
+    api = framework; ctx = api.CastContext.getInstance();
+    if (!TEST) ctx.setOptions({ receiverApplicationId: APP_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED, resumeSavedSession: true });
+    const fromState = cs => ({ NO_DEVICES_AVAILABLE: 'none', NOT_CONNECTED: 'ready', CONNECTING: 'connecting', CONNECTED: 'connected' })[cs] || 'ready';
+    ctx.addEventListener(api.CastContextEventType.CAST_STATE_CHANGED, e => { state = fromState(e.castState); paintButtons(); });
+    ctx.addEventListener(api.CastContextEventType.SESSION_STATE_CHANGED, e => {
+      const S2 = api.SessionState;
+      if (e.sessionState === S2.SESSION_STARTED || e.sessionState === S2.SESSION_RESUMED) attach(ctx.getCurrentSession());
+      else if (e.sessionState === S2.SESSION_ENDED) detach();
+    });
+    state = fromState(ctx.getCastState()); paintButtons();
+    const cur = ctx.getCurrentSession(); if (cur) attach(cur);
+  }
+  if (TEST) boot(fakeFramework());
+  else if (APP_ID && /Chrome|CriOS|Edg/.test(navigator.userAgent) && !/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    window.__onGCastApiAvailable = ok => { if (ok && window.cast?.framework) boot(cast.framework); else { state = 'unavailable'; paintButtons(); } };
+    const sc = document.createElement('script'); sc.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; sc.async = true;
+    sc.onerror = () => { state = 'unavailable'; }; document.head.appendChild(sc);
+  } else state = APP_ID ? 'unavailable' : 'off';
+
+  /* A stand-in for the Cast framework (open the player with ?casttest and cast-receiver.html?test in another tab). */
+  function fakeFramework() {
+    const bc = new BroadcastChannel('lp-cast-test'), L = { ctx: [], msg: [] };
+    let cur = null, castState = 'NOT_CONNECTED', volume = 0.6, mute = false;
+    const fire = (type, ev) => L.ctx.filter(x => x.type === type).forEach(x => x.fn(ev));
+    const setCast = s => { castState = s; fire('caststatechanged', { castState: s }); };
+    bc.onmessage = e => { if (e.data?.to === 'tx' && cur) L.msg.forEach(fn => fn(NS, JSON.stringify(e.data.m))); };
+    const session = {
+      getCastDevice: () => ({ friendlyName: 'Test Speaker' }),
+      sendMessage: (ns, m) => { bc.postMessage({ to: 'rx', m }); return new Promise(r => setTimeout(r, 2)); },
+      addMessageListener: (ns, fn) => L.msg.push(fn), addEventListener() {},
+      getVolume: () => volume, setVolume: v => { volume = v; }, isMute: () => mute, setMute: m => { mute = m; },
+      end: () => { cur = null; bc.postMessage({ to: 'rx', m: { t: 'stop' } }); setCast('NOT_CONNECTED'); fire('sessionstatechanged', { sessionState: 'SESSION_ENDED' }); },
+    };
+    return {
+      CastContextEventType: { CAST_STATE_CHANGED: 'caststatechanged', SESSION_STATE_CHANGED: 'sessionstatechanged' },
+      SessionState: { SESSION_STARTED: 'SESSION_STARTED', SESSION_RESUMED: 'SESSION_RESUMED', SESSION_ENDED: 'SESSION_ENDED' },
+      SessionEventType: { VOLUME_CHANGED: 'volumechanged' },
+      CastContext: { getInstance: () => ({
+        addEventListener: (type, fn) => L.ctx.push({ type, fn }),
+        getCastState: () => castState, getCurrentSession: () => cur,
+        requestSession: () => new Promise(r => { setCast('CONNECTING'); setTimeout(() => { cur = session; setCast('CONNECTED'); fire('sessionstatechanged', { sessionState: 'SESSION_STARTED' }); r(); }, 300); }),
+        endCurrentSession: () => session.end(),
+      }) },
+    };
+  }
+
+  return {
+    meta: t => { if (session && t.id === R.id) sendMeta(t.id); },
+    active: () => !!session,
+    describe: () => {
+      if (session) return `Casting to <b>${esc(device)}</b>. Use the cast button in the player bar to stop.`;
+      if (!APP_ID) return 'Casting isn’t set up on this copy of the player yet. Whoever hosts it needs to register the Cast receiver (see the README).';
+      if (state === 'unavailable' || state === 'off') return 'Casting works in Chrome or Edge on a computer or Android phone. Use the cast button in the player bar to play on Google Nest or Home speakers, Chromecast and Cast-enabled speakers on your Wi-Fi.';
+      if (state === 'none') return 'No Cast speakers found on this Wi-Fi network. Make sure this device and the speaker are on the same network.';
+      return 'Use the cast button in the player bar to play on Google Nest or Home speakers, Chromecast and Cast-enabled speakers on your Wi-Fi. Songs are streamed straight from this device to the speaker; keep the player open while casting.';
+    },
+  };
+})();
 </script>
 </body>
 </html>

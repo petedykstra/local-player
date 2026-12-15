@@ -7,7 +7,7 @@
     "redirects": [{ "source": "/", "destination": "/player", "type": 302 }],
     "headers": [
       { "source": "**/*.@(html|js|webmanifest)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
-      { "source": "/player", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      { "source": "/@(player|cast-receiver)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]
   }
 }

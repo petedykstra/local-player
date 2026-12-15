@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local Player — Cast receiver</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e1014;color:#eef1f6;font-family:Roboto,"Segoe UI",sans-serif;overflow:hidden}
+  #bg{position:fixed;inset:-40px;background-size:cover;background-position:center;filter:blur(40px) brightness(.35);transition:background-image .6s}
+  main{position:relative;height:100%;display:flex;align-items:center;justify-content:center;gap:6vw;padding:0 8vw;box-sizing:border-box}
+  #art{width:36vh;height:36vh;border-radius:14px;background:linear-gradient(135deg,#ff7a59,#c04bff);background-size:cover;background-position:center;box-shadow:0 20px 60px rgba(0,0,0,.6);flex:none;display:grid;place-items:center}
+  #art svg{width:40%;fill:rgba(255,255,255,.9)}
+  #art.has svg{display:none}
+  .txt{min-width:0;flex:1;max-width:60vw}
+  #title{font-size:5.5vh;font-weight:700;line-height:1.15;margin:0 0 1vh;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  #artist{font-size:3.4vh;color:#b9c0cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #album{font-size:2.6vh;color:#8a93a3;margin-top:.6vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar{height:.7vh;background:rgba(255,255,255,.15);border-radius:99px;margin-top:4vh;overflow:hidden}
+  #fill{height:100%;width:0;background:linear-gradient(90deg,#ff7a59,#c04bff)}
+  .times{display:flex;justify-content:space-between;font-size:2.2vh;color:#8a93a3;margin-top:1vh}
+  #status{position:fixed;left:0;right:0;bottom:4vh;text-align:center;font-size:2.4vh;color:#8a93a3}
+  .brand{position:fixed;top:4vh;left:5vw;font-size:2.4vh;color:#8a93a3;display:flex;align-items:center;gap:1vh}
+  .brand i{width:3vh;height:3vh;border-radius:.8vh;background:linear-gradient(135deg,#ff7a59,#c04bff);display:inline-block}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div class="brand"><i></i>Local Player</div>
+<main>
+  <div id="art"><svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg></div>
+  <div class="txt">
+    <div id="title">Ready to play</div>
+    <div id="artist">Pick a song in Local Player</div>
+    <div id="album"></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  </div>
+</main>
+<div id="status"></div>
+<audio id="a" preload="auto"></audio>
+
+<script>
+/* Local Player Cast receiver.
+   The sender streams each song as base64 chunks over a custom message channel; this page
+   rebuilds the file as a Blob and plays it. It keeps the current song, the next one and one
+   more, so it can start the next song by itself when one ends. */
+const NS = 'urn:x-cast:com.localplayer.v1';
+const TEST = /[?&]test\b/.test(location.search);
+const $ = s => document.querySelector(s), a = $('#a');
+const cache = new Map(), metas = new Map(); // id -> {url, used}
+let rx = null, cur = null, pend = null, want = false, pendAt = 0, nextId = null;
+
+let send = () => {};
+function handle(m) {
+  switch (m.t) {
+    case 'file': rx = { id: m.id, mime: m.mime, size: m.size, parts: [], got: 0 }; if (m.id === pend) status(0); break;
+    case 'chunk': {
+      if (!rx || rx.id !== m.id) return;
+      const s = atob(m.d), u = new Uint8Array(s.length);
+      for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+      rx.parts.push(u); rx.got += u.length;
+      if (rx.id === pend) status(rx.got / rx.size);
+      break;
+    }
+    case 'eof': {
+      if (!rx || rx.id !== m.id) return;
+      cache.set(rx.id, { url: URL.createObjectURL(new Blob(rx.parts, { type: rx.mime })), used: Date.now() });
+      const id = rx.id; rx = null; prune();
+      if (id === pend) begin(id);
+      break;
+    }
+    case 'abort': if (rx && rx.id === m.id) rx = null; break;
+    case 'start':
+      pend = m.id; want = !!m.play; pendAt = m.at || 0; render(m.id);
+      if (cache.has(m.id)) begin(m.id); else { a.pause(); status(0); }
+      break;
+    case 'play': want = true; if (cur && !pend) a.play().catch(() => {}); break;
+    case 'pause': want = false; a.pause(); break;
+    case 'seek': if (pend) pendAt = m.at; else if (cur) a.currentTime = m.at; break;
+    case 'next': nextId = m.id; prune(); break;
+    case 'meta': metas.set(m.id, m); if (m.id === (pend || cur)) render(m.id); break;
+    case 'stop': a.pause(); a.removeAttribute('src'); cur = pend = null; want = false; idle(); break;
+  }
+}
+function begin(id) {
+  pend = null; cur = id; const c = cache.get(id); c.used = Date.now();
+  a.src = c.url; try { a.currentTime = pendAt; } catch {}
+  pendAt = 0; status('');
+  if (want) a.play().catch(e => { console.warn(e); send({ t: 'error', id }); });
+  render(id); prune();
+}
+function prune() {
+  const keep = new Set([cur, pend, nextId, rx && rx.id].filter(Boolean));
+  const others = [...cache.entries()].filter(([id]) => !keep.has(id)).sort((x, y) => y[1].used - x[1].used);
+  others.slice(1).forEach(([id, c]) => { URL.revokeObjectURL(c.url); cache.delete(id); metas.delete(id); });
+  send({ t: 'cache', ids: [...cache.keys()] });
+}
+const time = () => ({ time: a.currentTime || 0, dur: a.duration, paused: a.paused });
+a.addEventListener('playing', () => send({ t: 'playing', id: cur, ...time() }));
+a.addEventListener('pause', () => { if (!a.ended) send({ t: 'paused', id: cur, ...time() }); });
+a.addEventListener('loadedmetadata', () => send({ t: 'dur', id: cur, dur: a.duration }));
+a.addEventListener('error', () => { if (cur && a.getAttribute('src')) send({ t: 'error', id: cur }); });
+a.addEventListener('ended', () => {
+  if (nextId && cache.has(nextId)) { const id = nextId; nextId = null; want = true; pendAt = 0; begin(id); send({ t: 'advanced', id }); }
+  else send({ t: 'ended', id: cur });
+});
+setInterval(() => { if (cur) send({ t: 'status', id: cur, ...time() }); paintTime(); }, 1000);
+a.addEventListener('timeupdate', paintTime);
+
+/* ---- screen (Nest Hub, TV); harmless on speakers ---- */
+const fmt = s => !isFinite(s) ? '0:00' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function paintTime() { $('#cur').textContent = fmt(a.currentTime); $('#dur').textContent = fmt(a.duration); $('#fill').style.width = (a.duration ? a.currentTime / a.duration * 100 : 0) + '%'; }
+function render(id) {
+  const m = metas.get(id); if (!m) return;
+  $('#title').textContent = m.title || ''; $('#artist').textContent = m.artist || ''; $('#album').textContent = m.album || '';
+  $('#art').style.backgroundImage = m.art ? `url("${m.art}")` : ''; $('#art').classList.toggle('has', !!m.art);
+  $('#bg').style.backgroundImage = m.art ? `url("${m.art}")` : '';
+}
+function status(p) { $('#status').textContent = p === '' ? '' : `Receiving song… ${Math.round(p * 100)}%`; }
+function idle() { $('#title').textContent = 'Ready to play'; $('#artist').textContent = 'Pick a song in Local Player'; $('#album').textContent = ''; $('#art').style.backgroundImage = $('#bg').style.backgroundImage = ''; $('#art').classList.remove('has'); status(''); paintTime(); }
+
+/* ---- transport ---- */
+if (TEST) {
+  const bc = new BroadcastChannel('lp-cast-test');
+  send = m => bc.postMessage({ to: 'tx', m });
+  bc.onmessage = e => { if (e.data && e.data.to === 'rx') handle(e.data.m); };
+} else {
+  const s = document.createElement('script');
+  s.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js';
+  s.onload = () => {
+    const ctx = cast.framework.CastReceiverContext.getInstance();
+    ctx.addCustomMessageListener(NS, e => { try { handle(typeof e.data === 'string' ? JSON.parse(e.data) : e.data); } catch (err) { console.warn(err); } });
+    send = m => { try { ctx.sendCustomMessage(NS, undefined, m); } catch (err) { console.warn(err); } };
+    const o = new cast.framework.CastReceiverOptions();
+    o.customNamespaces = { [NS]: cast.framework.system.MessageType.JSON };
+    o.disableIdleTimeout = true; o.skipPlayersLoad = true; o.maxInactivity = 3600;
+    ctx.start(o);
+  };
+  document.head.appendChild(s);
+}
+</script>
+</body>
+</html>
