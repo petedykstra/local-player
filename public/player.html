@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Player">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if(navigator.standalone===true)document.documentElement.classList.add('ios-app')</script>
 <style>
 :root{
   --bg:#0e1014; --panel:#151920; --panel2:#1c212b; --line:#262c38; --text:#e9ecf2; --mute:#8a93a6;
@@ -293,6 +294,9 @@ input[type=range]:hover{background:linear-gradient(to right,var(--accent) var(--
 #viz .vmsg b{display:block;font-size:18px;color:#fff;margin-bottom:6px}
 
 /* mobile */
+/* installed app on iPad: keep the header and sidebar clear of the status bar */
+html.ios-app header{padding-top:max(40px, calc(16px + env(safe-area-inset-top)))}
+html.ios-app #side{padding-top:max(40px, env(safe-area-inset-top))}
 @media (max-width:760px){
   .mob-only{display:grid!important}
   #qpanel{width:100vw;border-left:0}
@@ -2209,7 +2213,7 @@ $('#inRestore').onchange = async e => {
    The receiver keeps the current and next song, so it can move on by itself when a song ends. */
 window.Cast = (() => {
   const NS = 'urn:x-cast:com.localplayer.v1';
-  const DEFAULT_APP_ID = ''; // set this after registering cast-receiver in the Google Cast SDK Developer Console
+  const DEFAULT_APP_ID = 'E945B915'; // Google Cast SDK Developer Console app for /cast-receiver
   const APP_ID = LS.get('castAppId', '') || DEFAULT_APP_ID;
   const TEST = /[?&]casttest\b/.test(location.search);
   const CHUNK = 40 * 1024, WINDOW = 4, MAX_SIZE = 120e6;
