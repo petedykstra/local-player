@@ -24,6 +24,7 @@
 [hidden]{display:none!important}
 .castbtn[hidden]{display:none!important}
 .castbtn.live{color:var(--accent)}
+.castbtn.none{opacity:.45}
 #castPill{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bar-h) + 12px);z-index:60;display:flex;align-items:center;gap:8px;max-width:92vw;padding:7px 14px 7px 10px;border-radius:999px;border:1px solid var(--line);background:#1b2029;color:var(--text);font:inherit;font-size:13px;font-weight:550;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #castPill svg{width:16px;height:16px;fill:var(--accent);flex:none}
 #castPill .pct{color:var(--mute);font-weight:500}
@@ -2399,8 +2400,9 @@ window.Cast = (() => {
 
   /* ---- UI ---- */
   function paintButtons() {
-    const show = state !== 'off' && state !== 'unavailable' && state !== 'none';
-    btns.forEach(b => { b.hidden = !show; b.classList.toggle('live', !!session); b.title = session ? `Casting to ${device}` : 'Cast to a speaker'; });
+    // shown whenever casting can work here, dimmed until a speaker turns up, so people know the feature exists
+    const show = state !== 'off' && state !== 'unavailable', none = state === 'none' && !session;
+    btns.forEach(b => { b.hidden = !show; b.classList.toggle('live', !!session); b.classList.toggle('none', none); b.title = session ? `Casting to ${device}` : none ? 'Cast: no speakers found yet' : 'Cast to a speaker'; });
   }
   function paintPill() {
     if (!session) { pill.hidden = true; return; }
@@ -2415,6 +2417,7 @@ window.Cast = (() => {
       { label: 'Stop casting', danger: true, run: () => { userStop = false; stop(); } },
     ]);
     if (state === 'connecting') return;
+    if (state === 'none') return toast('No Cast speakers found. Check that this device and the speaker are on the same Wi-Fi, then try again in a minute.');
     ctx.requestSession().catch(err => { if (err && err !== 'cancel' && err.code !== 'cancel') toast('Couldn’t connect to that speaker'); });
   }
   function stop() { const s = session; if (!s) return; if (TEST) { s.end(); detach(); } else { s.endSession ? s.endSession(true) : ctx.endCurrentSession(true); } }
