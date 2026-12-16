@@ -955,11 +955,15 @@ function download(name, text, type = 'application/json') {
 }
 
 /* ---------- playback ---------- */
-const audioEl = $('#audio');
+// `audioEl` can be replaced by a fresh element (see freshAudio), so read it when needed rather than keeping a copy.
+let audioEl = $('#audio'), audioSwapping = false;
+// Mark this page's sound as music, so newer Safari keeps it going in the background and ignores the silent switch.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
 // Everything talks to `audio`, which forwards to the local <audio> element or, while casting, to the speaker.
 const audio = (() => {
   const f = new EventTarget(); let be = audioEl;
-  ['play', 'playing', 'pause', 'ended', 'error', 'loadedmetadata', 'timeupdate'].forEach(ev => audioEl.addEventListener(ev, () => { if (be === audioEl) f.dispatchEvent(new Event(ev)); }));
+  f.wire = el => ['play', 'playing', 'pause', 'ended', 'error', 'loadedmetadata', 'timeupdate'].forEach(ev => el.addEventListener(ev, () => { if (el === audioEl && be === el && !audioSwapping) f.dispatchEvent(new Event(ev)); }));
+  f.wire(audioEl);
   ['src', 'paused', 'currentTime', 'duration', 'volume', 'muted', 'playbackRate'].forEach(p => Object.defineProperty(f, p, { get: () => be[p], set: v => { be[p] = v; } }));
   f.play = () => be.play(); f.pause = () => be.pause();
   f.emit = ev => f.dispatchEvent(new Event(ev));
@@ -1351,6 +1355,42 @@ function usePlayer() {
   try { V.media.connect(V.an); } catch {}
   V.src = 'player';
 }
+// iOS suspends Web Audio when the screen locks or the app is left, and an <audio> element routed through it
+// (as the visualizer does) goes silent with it. Swap in a fresh element at the same spot so playback carries on.
+async function freshAudio() {
+  const old = audioEl;
+  if (!V.media || audioSwapping || audio.remote()) return;
+  const el = document.createElement('audio');
+  el.preload = 'auto'; el.volume = old.volume; el.muted = old.muted;
+  const src = old.currentSrc || old.src, playing = !old.paused, at = old.currentTime || 0, rate = old.playbackRate;
+  audioSwapping = true;
+  try {
+    if (src) {
+      el.src = src;
+      await new Promise((res, rej) => { el.addEventListener('loadedmetadata', res, { once: true }); el.addEventListener('error', rej, { once: true }); });
+      if ((old.currentSrc || old.src) !== src) throw 0; // a different song was picked meanwhile
+      old.pause();
+      el.currentTime = playing ? old.currentTime || at : at; el.playbackRate = rate;
+      if (playing) await el.play();
+    }
+  } catch {
+    el.removeAttribute('src'); el.load();
+    audioSwapping = false;
+    if (playing && old.paused) old.play().catch(() => {});
+    return;
+  }
+  el.id = 'audio'; old.replaceWith(el);
+  try { V.media.disconnect(); } catch {}
+  V.media = null;
+  audioEl = el; audio.wire(el); audio.use(null);
+  old.removeAttribute('src'); old.load();
+  audioSwapping = false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!isIOS || V.src !== 'player') return;
+  if (document.hidden) freshAudio();
+  else if (V.open) usePlayer();
+});
 function useStream(stream, label) {
   audioCtx(); stopExt();
   if (V.media) try { V.media.disconnect(V.an); } catch {}
@@ -1451,6 +1491,7 @@ function closeViz() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   V.wake?.release?.().catch(() => {}); V.wake = null;
   if (V.src !== 'player') { usePlayer(); }
+  if (isIOS) freshAudio();
   if (location.hash === '#viz') { if (history.state?.viz) history.back(); else history.replaceState(null, '', location.pathname + location.search); }
 }
 addEventListener('popstate', () => { if (V.open && location.hash !== '#viz') closeViz(); });
